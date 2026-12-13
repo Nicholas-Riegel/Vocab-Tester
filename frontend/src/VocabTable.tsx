@@ -28,6 +28,7 @@ const SOURCES = [
 	{ label: 'C1', value: 'C1' },
 	{ label: 'Frequency List', value: 'Frequency List' },
 	{ label: 'Reading', value: 'Reading' },
+	{ label: 'Aspekt Wortschatz mit Präposition', value: 'Aspekt Wortschatz mit Präposition' },
 ]
 
 const WORD_TYPES = [
@@ -41,6 +42,7 @@ const WORD_TYPES = [
 const STATUSES = [
 	{ label: 'Flagged', value: 'flagged' },
 	{ label: 'Super-flagged', value: 'superflagged' },
+	{ label: 'Essential', value: 'essential' },
 	{ label: 'All', value: 'all' },
 ]
 
@@ -53,6 +55,8 @@ function VocabTable() {
 	
 	const [words, setWords] = useState<VocabWord[]>([])
     const [source, setSource] = useState('')
+    const [chapter, setChapter] = useState('')
+    const [sourceChapters, setSourceChapters] = useState<Record<string, number[]>>({})
     const [wordType, setWordType] = useState('')
     const [status, setStatus] = useState('all')
     const [realm, setRealm] = useState('')
@@ -63,6 +67,7 @@ function VocabTable() {
     const [realmVisible, setRealmVisible] = useState(false)
     const [editingWord, setEditingWord] = useState<VocabWord | null>(null)
     const [showLegend, setShowLegend] = useState(false)
+    
     const rowRefs = useRef<(HTMLTableRowElement | null)[]>([])
     const selectedIndexRef = useRef(0)
     const wordsRef = useRef<VocabWord[]>([])
@@ -81,6 +86,7 @@ function VocabTable() {
 
         const params = new URLSearchParams()
         if (source) params.append('source', source)
+        if (source && chapter) params.append('chapter', chapter)
         if (wordType) params.append('word_type', wordType)
         if (realm) params.append('realm', realm)
         params.append('status', status)
@@ -100,11 +106,15 @@ function VocabTable() {
         fetch('http://127.0.0.1:8000/realms')
             .then(res => res.json())
             .then(data => setRealms(data))
+        fetch('http://127.0.0.1:8000/sources')
+            .then(res => res.json())
+            .then((data: { source: string, chapters: number[] }[]) =>
+                setSourceChapters(Object.fromEntries(data.map(d => [d.source, d.chapters]))))
     }, [])
 
     useEffect(() => {
         fetchWords()
-    }, [source, wordType, status, realm])
+    }, [source, chapter, wordType, status, realm])
 
     useEffect(() => {
 
@@ -126,7 +136,7 @@ function VocabTable() {
                 setExamplesVisible(prev => !prev)
             } else if (key === 'r' || key === 'R') {
                 setRealmVisible(prev => !prev)
-            } else if (key === '1' || key === '2' || key === '3') {
+            } else if (key === '1' || key === '2' || key === '3' || key === '4') {
                 const word = wordsRef.current[selectedIndexRef.current]
                 if (!word) return
                 // Map keyboard 1/2/3 to database 0/1/2
@@ -222,11 +232,15 @@ function VocabTable() {
 	const rowClass = (w: VocabWord, i: number) => {
 		const classes = []
 		if (i === selectedIndex) classes.push('row-selected')
-		if (w.flagged === 2) classes.push('row-super-flagged')
-		else if (w.flagged === 1) classes.push('row-flagged')
-		if (w.noun_flagged === 2) classes.push('row-noun-super-flagged')
-		else if (w.noun_flagged === 1) classes.push('row-noun-flagged')
-		return classes.join(' ')
+
+        if (w.flagged === 3) classes.push('row-essential')
+        else if (w.flagged === 2) classes.push('row-super-flagged')
+        else if (w.flagged === 1) classes.push('row-flagged')
+        if (w.noun_flagged === 3) classes.push('row-noun-essential')
+        else if (w.noun_flagged === 2) classes.push('row-noun-super-flagged')
+        else if (w.noun_flagged === 1) classes.push('row-noun-flagged')
+
+        return classes.join(' ')
 	}
 
 	// Helper to display realms for a word (convert IDs to display names)
@@ -288,12 +302,26 @@ function VocabTable() {
                 <div className="filters">
                     <label>
                     Section:
-                    <select value={source} onChange={e => setSource(e.target.value)}>
+                    <select value={source} onChange={e => { setSource(e.target.value); setChapter('') }}>
                         {SOURCES.map(s => (
                         <option key={s.value} value={s.value}>{s.label}</option>
                         ))}
+                        {Object.keys(sourceChapters)
+                            .filter(s => !SOURCES.some(o => o.value === s) && s !== 'Browser Extension' && s.toLowerCase() !== 'reading')
+                            .map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
                     </label>
+                    {(sourceChapters[source]?.length ?? 0) > 0 && (
+                    <label>
+                    Chapter:
+                    <select value={chapter} onChange={e => setChapter(e.target.value)}>
+                        <option value="">All</option>
+                        {sourceChapters[source].map(c => (
+                        <option key={c} value={c}>{c}</option>
+                        ))}
+                    </select>
+                    </label>
+                    )}
                     <label>
                     Word type:
                     <select value={wordType} onChange={e => { wordTypeRef.current = e.target.value; setWordType(e.target.value) }}>
@@ -329,7 +357,7 @@ function VocabTable() {
                     <span><kbd>→</kbd><kbd>←</kbd> show / hide answer</span>
                     <span><kbd>E</kbd> toggle examples</span>
                     <span><kbd>R</kbd> toggle realms</span>
-                    <span><kbd>1</kbd> unflag <kbd>2</kbd> flag <kbd>3</kbd> super-flag</span>
+                    <span><kbd>1</kbd> unflag <kbd>2</kbd> flag <kbd>3</kbd> super-flag <kbd>4</kbd> essential</span>
                     <span><kbd>↵</kbd> edit</span>
                 </div>
             )}

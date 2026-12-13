@@ -37,6 +37,7 @@ const SOURCES = [
 	'Deutsch Intensiv B1',
 	'Deutsch Intensiv B2',
 	'Reading',
+	'Aspekt Wortschatz mit Präposition',
 ]
 
 const WORD_TYPES = ['noun', 'verb', 'phrase', 'other']

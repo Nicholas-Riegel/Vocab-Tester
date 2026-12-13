@@ -33,9 +33,26 @@ def get_realms():
     finally:
         conn.close()
 
+@app.get("/sources")
+def get_sources():
+    """Get distinct sources with the chapters that exist for each."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT source, chapter FROM vocab WHERE source IS NOT NULL AND chapter > 0 "
+            "GROUP BY source, chapter ORDER BY source, chapter"
+        ).fetchall()
+        result = {}
+        for source, chapter in rows:
+            result.setdefault(source, []).append(chapter)
+        return [{"source": s, "chapters": c} for s, c in result.items()]
+    finally:
+        conn.close()
+
 @app.get("/vocab")
 def get_vocab(
     source: Optional[str] = Query(None),
+    chapter: Optional[int] = Query(None),
     word_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     level: Optional[str] = Query(None),
@@ -54,6 +71,8 @@ def get_vocab(
             sql += f" AND {flag_column} >= 1"
         elif status == 'superflagged':
             sql += f" AND {flag_column} = 2"
+        elif status == 'essential':
+            sql += f" AND {flag_column} = 3"
         # 'all' or any other status: no filter
 
         if source == 'Frequency List':
@@ -61,6 +80,9 @@ def get_vocab(
         elif source:
             sql += " AND source = ?"
             params.append(source)
+        if chapter is not None:
+            sql += " AND chapter = ?"
+            params.append(chapter)
         if word_type:
             sql += " AND word_type = ?"
             params.append(word_type)
